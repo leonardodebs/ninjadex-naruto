@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, memo, lazy, Suspense } from 'react';
 import { Search, Shield, Zap, Wind, Flame, Droplets, Mountain, Skull, Star, Info, Users, ArrowRightLeft, Eye, X, Moon, Sun } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -72,35 +72,32 @@ const StatBar = ({ label, value, color }: { label: string; value: number; color:
     </div>
     <div className="h-1.5 w-full bg-stone-200 rounded-full overflow-hidden">
       <motion.div 
-        initial={{ width: 0 }}
-        animate={{ width: `${value}%` }}
-        transition={{ duration: 1, ease: "easeOut" }}
-        className={`h-full ${color}`} 
+        initial={{ scaleX: 0 }}
+        animate={{ scaleX: value / 100 }}
+        transition={{ duration: 0.8, ease: "easeOut" }}
+        className={`h-full w-full origin-left ${color}`} 
       />
     </div>
   </div>
 );
 
-const NinjaCard: React.FC<{ 
+/**
+ * Card da grade. Fica em memo, com callbacks estaveis, para que abrir ou fechar
+ * a ficha nao renderize de novo os 81 cards.
+ */
+const NinjaCard = memo<{ 
   ninja: Ninja; 
-  onClick: () => void; 
+  onOpen: (ninja: Ninja) => void; 
   isSelectedForComparison: boolean;
-  onCompareToggle: (e: React.MouseEvent) => void;
+  onCompareToggle: (id: number) => void;
   isDarkMode: boolean;
-}> = ({ ninja, onClick, isSelectedForComparison, onCompareToggle, isDarkMode }) => {
-  const [isHovered, setIsHovered] = useState(false);
-
+}>(({ ninja, onOpen, isSelectedForComparison, onCompareToggle, isDarkMode }) => {
   return (
     <motion.div
-      layoutId={`card-${ninja.id}`}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      whileHover={{ y: -5 }}
-      onClick={onClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className={`group relative border-2 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col cursor-pointer ${
+      onClick={() => onOpen(ninja)}
+      className={`group relative border-2 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl hover:-translate-y-1 transition-[translate,box-shadow] duration-300 flex flex-col cursor-pointer ${
         isDarkMode 
           ? 'bg-stone-900 border-stone-700 text-stone-100' 
           : 'bg-[#fdfcf0] border-stone-300 text-stone-900'
@@ -125,7 +122,10 @@ const NinjaCard: React.FC<{
       {/* Action Buttons */}
       <div className="absolute top-2 right-2 z-10 flex gap-2">
         <button
-          onClick={onCompareToggle}
+          onClick={(e) => {
+            e.stopPropagation();
+            onCompareToggle(ninja.id);
+          }}
           className={`p-2 rounded-full transition-all shadow-md ${
             isSelectedForComparison 
               ? 'bg-red-600 text-white' 
@@ -185,20 +185,19 @@ const NinjaCard: React.FC<{
               }}
               className="no-underline hover:underline"
             >
-              <motion.h3 layoutId={`name-${ninja.id}`} className={`text-lg font-serif font-bold leading-tight ${isDarkMode ? 'text-stone-100' : 'text-stone-800'}`}>{ninja.name}</motion.h3>
+              <h3 className={`text-lg font-serif font-bold leading-tight ${isDarkMode ? 'text-stone-100' : 'text-stone-800'}`}>{ninja.name}</h3>
             </a>
-            <motion.p layoutId={`id-${ninja.id}`} className={`text-[10px] font-mono uppercase tracking-[0.2em] ${isDarkMode ? 'text-stone-500' : 'text-stone-400'}`}>ID: #{ninja.id.toString().padStart(4, '0')}</motion.p>
+            <p className={`text-[10px] font-mono uppercase tracking-[0.2em] ${isDarkMode ? 'text-stone-500' : 'text-stone-400'}`}>ID: #{ninja.id.toString().padStart(4, '0')}</p>
           </div>
         </div>
-        <motion.div layoutId={`village-${ninja.id}`} className={`px-3 py-1 rounded-full text-[10px] font-bold text-white uppercase tracking-widest ${VILLAGES.find(v => v.id === ninja.village)?.color || 'bg-stone-500'}`}>
+        <div className={`px-3 py-1 rounded-full text-[10px] font-bold text-white uppercase tracking-widest ${VILLAGES.find(v => v.id === ninja.village)?.color || 'bg-stone-500'}`}>
           {ninja.village}
-        </motion.div>
+        </div>
       </div>
 
       {/* Image Section */}
       <div className={`relative aspect-square overflow-hidden ${isDarkMode ? 'bg-stone-800' : 'bg-stone-200'}`}>
-        <motion.img 
-          layoutId={`img-${ninja.id}`}
+        <img 
           src={ninja.image} 
           alt={ninja.name}
           className="w-full h-full object-contain p-4 grayscale-[0.2] group-hover:grayscale-0 transition-all duration-500 group-hover:scale-110"
@@ -223,9 +222,9 @@ const NinjaCard: React.FC<{
       {/* Content */}
       <div className="p-5 space-y-4 flex-grow flex flex-col">
         <div className="flex items-center gap-2">
-          <motion.span layoutId={`rank-${ninja.id}`} className={`text-[10px] font-black px-2 py-0.5 rounded border-2 ${ninja.rank === 'Kage' ? 'border-red-600 text-red-600' : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
+          <span className={`text-[10px] font-black px-2 py-0.5 rounded border-2 ${ninja.rank === 'Kage' ? 'border-red-600 text-red-600' : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
             {ninja.rank}
-          </motion.span>
+          </span>
           <div className={`h-px flex-grow ${isDarkMode ? 'bg-stone-700' : 'bg-stone-200'}`} />
         </div>
 
@@ -240,7 +239,7 @@ const NinjaCard: React.FC<{
       <div className={`h-2 w-full mt-auto ${isDarkMode ? 'bg-red-900' : 'bg-stone-800'}`} />
     </motion.div>
   );
-};
+});
 
 const ExpandedNinjaCard: React.FC<{ 
   ninja: Ninja; 
@@ -252,18 +251,28 @@ const ExpandedNinjaCard: React.FC<{
   const mentor = ninja.mentorId ? allNinjas.find(n => n.id === ninja.mentorId) : null;
   const disciples = allNinjas.filter(n => n.mentorId === ninja.id);
 
+  useEffect(() => {
+    const fecharComEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', fecharComEsc);
+    return () => window.removeEventListener('keydown', fecharComEsc);
+  }, [onClose]);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8">
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
         onClick={onClose}
         className="absolute inset-0 bg-stone-900/90"
       />
       
       <motion.div
-        layoutId={`card-${ninja.id}`}
+        initial={{ opacity: 0, scale: 0.96, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 16 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
         className={`relative w-full max-w-4xl max-h-[90vh] md:max-h-[85vh] rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row border-4 ${
           isDarkMode ? 'bg-stone-900 border-stone-700 text-stone-100' : 'bg-[#fdfcf0] border-stone-800 text-stone-900'
         }`}
@@ -286,8 +295,7 @@ const ExpandedNinjaCard: React.FC<{
 
         {/* Left Side: Image & Basic Info */}
         <div className={`w-full md:w-2/5 h-64 md:h-auto relative flex items-center justify-center shrink-0 ${isDarkMode ? 'bg-stone-800' : 'bg-stone-200'}`}>
-          <motion.img 
-            layoutId={`img-${ninja.id}`}
+          <img 
             src={ninja.image} 
             alt={ninja.name}
             className="max-w-full max-h-full object-contain p-4 md:p-8"
@@ -300,7 +308,7 @@ const ExpandedNinjaCard: React.FC<{
           <div className="absolute bottom-0 left-0 right-0 p-4 md:p-8 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
             <div className="flex flex-wrap gap-2 mb-4">
               {ninja.elements.map(el => (
-                <div key={el} className="flex items-center gap-1.5 px-2 py-1 rounded bg-black/40 backdrop-blur-md border border-white/10 text-[10px] font-bold text-white uppercase tracking-wider">
+                <div key={el} className="flex items-center gap-1.5 px-2 py-1 rounded bg-black/50 border border-white/10 text-[10px] font-bold text-white uppercase tracking-wider">
                   {el === 'Fogo' && <Flame size={12} />}
                   {el === 'Vento' && <Wind size={12} />}
                   {el === 'Relâmpago' && <Zap size={12} />}
@@ -316,25 +324,25 @@ const ExpandedNinjaCard: React.FC<{
               <div className={`w-12 h-12 rounded-full border-2 overflow-hidden shrink-0 ${isDarkMode ? 'border-stone-600 bg-stone-700' : 'border-white/50 bg-stone-800'}`}>
                 <img src={ninja.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
               </div>
-              <motion.div layoutId={`village-${ninja.id}`} className={`px-4 py-1 rounded-full text-xs font-bold text-white uppercase tracking-widest ${VILLAGES.find(v => v.id === ninja.village)?.color || 'bg-stone-500'}`}>
+              <div className={`px-4 py-1 rounded-full text-xs font-bold text-white uppercase tracking-widest ${VILLAGES.find(v => v.id === ninja.village)?.color || 'bg-stone-500'}`}>
                 {ninja.village}
-              </motion.div>
+              </div>
             </div>
-            <motion.h2 layoutId={`name-${ninja.id}`} className="text-4xl font-serif font-black text-white leading-tight">{ninja.name}</motion.h2>
-            <motion.p layoutId={`id-${ninja.id}`} className="text-xs font-mono uppercase tracking-[0.3em] text-stone-300 mt-1">Dossiê de Rank S • #{ninja.id.toString().padStart(4, '0')}</motion.p>
+            <h2 className="text-4xl font-serif font-black text-white leading-tight">{ninja.name}</h2>
+            <p className="text-xs font-mono uppercase tracking-[0.3em] text-stone-300 mt-1">Dossiê de Rank S • #{ninja.id.toString().padStart(4, '0')}</p>
           </div>
         </div>
 
         {/* Right Side: Detailed Stats & Description */}
-        <div className={`w-full md:w-3/5 flex-1 p-6 md:p-12 space-y-6 md:space-y-8 overflow-y-auto ${
+        <div key={ninja.id} className={`w-full md:w-3/5 flex-1 p-6 md:p-12 space-y-6 md:space-y-8 overflow-y-auto ${
           isDarkMode 
             ? 'bg-gradient-to-br from-stone-900 via-stone-800 to-stone-950' 
             : 'bg-gradient-to-br from-[#fdfcf0] via-[#f7f5e8] to-[#eaddcf]'
         }`}>
           <div className="flex items-center gap-4 pr-10 md:pr-12">
-            <motion.span layoutId={`rank-${ninja.id}`} className={`text-sm font-black px-4 py-1 rounded border-2 ${ninja.rank === 'Kage' ? 'border-red-600 text-red-600' : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
+            <span className={`text-sm font-black px-4 py-1 rounded border-2 ${ninja.rank === 'Kage' ? 'border-red-600 text-red-600' : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
               {ninja.rank}
-            </motion.span>
+            </span>
             <div className={`h-px flex-grow ${isDarkMode ? 'bg-stone-700' : 'bg-stone-200'}`} />
             <div className="flex flex-wrap gap-2 justify-end">
               {ninja.dojutsus && ninja.dojutsus.map(d => <DojutsuBadge key={d} dojutsu={d} />)}
@@ -422,7 +430,7 @@ export default function App() {
   const [selectedNinjaId, setSelectedNinjaId] = useState<number | null>(null);
   const [comparisonIds, setComparisonIds] = useState<number[]>([]);
   const [isChidoriMode, setIsChidoriMode] = useState(false);
-  const [typedKeys, setTypedKeys] = useState('');
+  const typedKeys = useRef('');
   const [reopenConsent, setReopenConsent] = useState(false);
 
   useEffect(() => {
@@ -485,16 +493,15 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const newTyped = (typedKeys + e.key).slice(-7);
-      setTypedKeys(newTyped);
-      if (newTyped.toLowerCase() === 'chidori') {
+      typedKeys.current = (typedKeys.current + e.key).slice(-7);
+      if (typedKeys.current.toLowerCase() === 'chidori') {
         setIsChidoriMode(true);
         setTimeout(() => setIsChidoriMode(false), 5000);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [typedKeys]);
+  }, []);
 
   const filteredNinjas = useMemo(() => {
     return ninjas.filter(ninja => {
@@ -514,13 +521,13 @@ export default function App() {
     ninjas.filter(n => comparisonIds.includes(n.id)),
   [ninjas, comparisonIds]);
 
-  const toggleComparison = (id: number) => {
+  const toggleComparison = useCallback((id: number) => {
     setComparisonIds(prev => {
       if (prev.includes(id)) return prev.filter(i => i !== id);
       if (prev.length >= 2) return [prev[1], id];
       return [...prev, id];
     });
-  };
+  }, []);
 
   return (
     <div className={`min-h-screen transition-colors duration-500 font-sans selection:bg-red-200 selection:text-red-900 ${
@@ -667,35 +674,31 @@ export default function App() {
 
       {/* Main Content */}
       <main className="relative max-w-7xl mx-auto px-4 pb-24">
-        <AnimatePresence mode="popLayout">
-          {filteredNinjas.length > 0 ? (
-            <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-              {filteredNinjas.map(ninja => (
-                <NinjaCard
-                  key={ninja.id}
-                  ninja={ninja}
-                  onClick={() => openNinja(ninja)}
-                  isSelectedForComparison={comparisonIds.includes(ninja.id)}
-                  onCompareToggle={(e) => {
-                    e.stopPropagation();
-                    toggleComparison(ninja.id);
-                  }}
-                  isDarkMode={isDarkMode}
-                />
-              ))}
-            </motion.div>
-          ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-24 text-center space-y-4">
-              <div className={`inline-flex items-center justify-center w-20 h-20 rounded-full ${isDarkMode ? 'bg-stone-900 text-stone-800' : 'bg-stone-100 text-stone-300'}`}><Info size={40} /></div>
-              <h2 className={`text-2xl font-serif font-bold ${isDarkMode ? 'text-stone-700' : 'text-stone-400'}`}>Nenhum registro encontrado no Livro Bingo</h2>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {filteredNinjas.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+            {filteredNinjas.map(ninja => (
+              <NinjaCard
+                key={ninja.id}
+                ninja={ninja}
+                onOpen={openNinja}
+                isSelectedForComparison={comparisonIds.includes(ninja.id)}
+                onCompareToggle={toggleComparison}
+                isDarkMode={isDarkMode}
+              />
+            ))}
+          </div>
+        ) : (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-24 text-center space-y-4">
+            <div className={`inline-flex items-center justify-center w-20 h-20 rounded-full ${isDarkMode ? 'bg-stone-900 text-stone-800' : 'bg-stone-100 text-stone-300'}`}><Info size={40} /></div>
+            <h2 className={`text-2xl font-serif font-bold ${isDarkMode ? 'text-stone-700' : 'text-stone-400'}`}>Nenhum registro encontrado no Livro Bingo</h2>
+          </motion.div>
+        )}
 
         {/* Modals */}
         <AnimatePresence>
           {selectedNinja && (
             <ExpandedNinjaCard
+              key="ficha"
               ninja={selectedNinja}
               onClose={closeNinja}
               onNavigate={(id) => { const n = ninjas.find(nj => nj.id === id); if (n) openNinja(n); }}
@@ -704,7 +707,7 @@ export default function App() {
             />
           )}
           {comparisonNinjas.length === 2 && (
-            <Suspense fallback={null}>
+            <Suspense key="comparacao" fallback={null}>
               <SharinganMode
                 ninjas={comparisonNinjas}
                 onClose={() => setComparisonIds([])}
