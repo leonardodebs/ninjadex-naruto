@@ -11,7 +11,9 @@ import { NINJAS, VILLAGES, ELEMENTS, DOJUTSUS, RARITIES } from './data/ninjas';
 import { Ninja, Village, Element, Dojutsu, Rarity } from './types';
 import { initAnalytics } from './analytics';
 import CookieConsent from './components/CookieConsent';
-import { DEFAULT_TITLE, DEFAULT_DESC, SITE_URL, slugify, jsonLd, setMeta } from './seo';
+import { DEFAULT_TITLE, DEFAULT_DESC, SITE_URL, slugify, semAcento, jsonLd, setMeta } from './seo';
+import { temaEscuroSalvo, salvarTema } from './tema';
+import { useJanela } from './useJanela';
 
 // Carregado sob demanda: isola o recharts (grafico) do bundle inicial.
 const SharinganMode = lazy(() => import('./components/SharinganMode'));
@@ -40,7 +42,7 @@ const ElementBadge: React.FC<{ element: Element }> = ({ element }) => {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${colors[element]}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border uppercase tracking-wider ${colors[element]}`}>
       {icons[element]}
       {element}
     </span>
@@ -57,7 +59,7 @@ const DojutsuBadge: React.FC<{ dojutsu: Dojutsu }> = ({ dojutsu }) => {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-black border uppercase tracking-widest shadow-sm ${colors[dojutsu]}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-black border uppercase tracking-widest shadow-sm ${colors[dojutsu]}`}>
       <Eye size={10} />
       {dojutsu}
     </span>
@@ -66,7 +68,7 @@ const DojutsuBadge: React.FC<{ dojutsu: Dojutsu }> = ({ dojutsu }) => {
 
 const StatBar = ({ label, value, color }: { label: string; value: number; color: string }) => (
   <div className="space-y-1">
-    <div className="flex justify-between text-[10px] font-bold uppercase tracking-tighter text-stone-500">
+    <div className="flex justify-between text-xs font-bold uppercase tracking-tight text-current/75">
       <span>{label}</span>
       <span>{value}%</span>
     </div>
@@ -112,7 +114,7 @@ const NinjaCard = memo<{
       <div className="absolute top-2 left-2 z-10">
         <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-white text-sm shadow-md ${
           ninja.rarity === 'S' ? 'bg-red-600 animate-pulse' :
-          ninja.rarity === 'A' ? 'bg-orange-500' :
+          ninja.rarity === 'A' ? 'bg-orange-700' :
           ninja.rarity === 'B' ? 'bg-blue-600' : 'bg-stone-500'
         }`}>
           {ninja.rarity}
@@ -131,9 +133,11 @@ const NinjaCard = memo<{
               ? 'bg-red-600 text-white' 
               : isDarkMode 
                 ? 'bg-stone-800 text-stone-400 hover:text-red-500' 
-                : 'bg-white/80 text-stone-400 hover:text-red-600'
+                : 'bg-white/80 text-stone-600 hover:text-red-600'
           }`}
           title="Comparar"
+          aria-label={`Comparar ${ninja.name}`}
+          aria-pressed={isSelectedForComparison}
         >
           <ArrowRightLeft size={16} />
         </button>
@@ -187,10 +191,10 @@ const NinjaCard = memo<{
             >
               <h3 className={`text-lg font-serif font-bold leading-tight ${isDarkMode ? 'text-stone-100' : 'text-stone-800'}`}>{ninja.name}</h3>
             </a>
-            <p className={`text-[10px] font-mono uppercase tracking-[0.2em] ${isDarkMode ? 'text-stone-500' : 'text-stone-400'}`}>ID: #{ninja.id.toString().padStart(4, '0')}</p>
+            <p className={`text-xs font-mono uppercase tracking-[0.2em] ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>ID: #{ninja.id.toString().padStart(4, '0')}</p>
           </div>
         </div>
-        <div className={`px-3 py-1 rounded-full text-[10px] font-bold text-white uppercase tracking-widest ${VILLAGES.find(v => v.id === ninja.village)?.color || 'bg-stone-500'}`}>
+        <div className={`px-3 py-1 rounded-full text-xs font-bold text-white uppercase tracking-widest ${VILLAGES.find(v => v.id === ninja.village)?.color || 'bg-stone-500'}`}>
           {ninja.village}
         </div>
       </div>
@@ -222,7 +226,7 @@ const NinjaCard = memo<{
       {/* Content */}
       <div className="p-5 space-y-4 flex-grow flex flex-col">
         <div className="flex items-center gap-2">
-          <span className={`text-[10px] font-black px-2 py-0.5 rounded border-2 ${ninja.rank === 'Kage' ? 'border-red-600 text-red-600' : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
+          <span className={`text-xs font-black px-2 py-0.5 rounded border-2 ${ninja.rank === 'Kage' ? (isDarkMode ? 'border-red-400 text-red-400' : 'border-red-700 text-red-700') : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
             {ninja.rank}
           </span>
           <div className={`h-px flex-grow ${isDarkMode ? 'bg-stone-700' : 'bg-stone-200'}`} />
@@ -251,11 +255,8 @@ const ExpandedNinjaCard: React.FC<{
   const mentor = ninja.mentorId ? allNinjas.find(n => n.id === ninja.mentorId) : null;
   const disciples = allNinjas.filter(n => n.mentorId === ninja.id);
 
-  useEffect(() => {
-    const fecharComEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', fecharComEsc);
-    return () => window.removeEventListener('keydown', fecharComEsc);
-  }, [onClose]);
+  const janela = useRef<HTMLDivElement>(null);
+  useJanela(janela, onClose, ninja.id);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8">
@@ -273,7 +274,12 @@ const ExpandedNinjaCard: React.FC<{
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 16 }}
         transition={{ duration: 0.2, ease: 'easeOut' }}
-        className={`relative w-full max-w-4xl max-h-[90vh] md:max-h-[85vh] rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row border-4 ${
+        ref={janela}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Ficha de ${ninja.name}`}
+        tabIndex={-1}
+        className={`outline-none relative w-full max-w-4xl max-h-[90vh] md:max-h-[85vh] rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row border-4 ${
           isDarkMode ? 'bg-stone-900 border-stone-700 text-stone-100' : 'bg-[#fdfcf0] border-stone-800 text-stone-900'
         }`}
       >
@@ -288,6 +294,7 @@ const ExpandedNinjaCard: React.FC<{
               isDarkMode ? 'bg-stone-800 text-stone-100 hover:bg-red-900' : 'bg-stone-800 text-white hover:bg-red-700'
             }`}
             title="Fechar"
+            aria-label="Fechar ficha"
           >
             <X size={24} />
           </button>
@@ -308,7 +315,7 @@ const ExpandedNinjaCard: React.FC<{
           <div className="absolute bottom-0 left-0 right-0 p-4 md:p-8 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
             <div className="flex flex-wrap gap-2 mb-4">
               {ninja.elements.map(el => (
-                <div key={el} className="flex items-center gap-1.5 px-2 py-1 rounded bg-black/50 border border-white/10 text-[10px] font-bold text-white uppercase tracking-wider">
+                <div key={el} className="flex items-center gap-1.5 px-2 py-1 rounded bg-black/50 border border-white/10 text-xs font-bold text-white uppercase tracking-wider">
                   {el === 'Fogo' && <Flame size={12} />}
                   {el === 'Vento' && <Wind size={12} />}
                   {el === 'Relâmpago' && <Zap size={12} />}
@@ -329,18 +336,18 @@ const ExpandedNinjaCard: React.FC<{
               </div>
             </div>
             <h2 className="text-4xl font-serif font-black text-white leading-tight">{ninja.name}</h2>
-            <p className="text-xs font-mono uppercase tracking-[0.3em] text-stone-300 mt-1">Dossiê de Rank S • #{ninja.id.toString().padStart(4, '0')}</p>
+            <p className="text-xs font-mono uppercase tracking-[0.3em] text-stone-300 mt-1">Dossiê de Rank {ninja.rarity} • #{ninja.id.toString().padStart(4, '0')}</p>
           </div>
         </div>
 
         {/* Right Side: Detailed Stats & Description */}
-        <div key={ninja.id} className={`w-full md:w-3/5 flex-1 p-6 md:p-12 space-y-6 md:space-y-8 overflow-y-auto ${
+        <div key={ninja.id} role="region" aria-label={`Dados de ${ninja.name}`} tabIndex={0} className={`w-full md:w-3/5 flex-1 p-6 md:p-12 space-y-6 md:space-y-8 overflow-y-auto ${
           isDarkMode 
             ? 'bg-gradient-to-br from-stone-900 via-stone-800 to-stone-950' 
             : 'bg-gradient-to-br from-[#fdfcf0] via-[#f7f5e8] to-[#eaddcf]'
         }`}>
           <div className="flex items-center gap-4 pr-10 md:pr-12">
-            <span className={`text-sm font-black px-4 py-1 rounded border-2 ${ninja.rank === 'Kage' ? 'border-red-600 text-red-600' : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
+            <span className={`text-sm font-black px-4 py-1 rounded border-2 ${ninja.rank === 'Kage' ? (isDarkMode ? 'border-red-400 text-red-400' : 'border-red-700 text-red-700') : isDarkMode ? 'border-stone-600 text-stone-400' : 'border-stone-800 text-stone-800'} uppercase`}>
               {ninja.rank}
             </span>
             <div className={`h-px flex-grow ${isDarkMode ? 'bg-stone-700' : 'bg-stone-200'}`} />
@@ -350,26 +357,26 @@ const ExpandedNinjaCard: React.FC<{
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {mentor && (
-              <div onClick={() => onNavigate(mentor.id)} className={`p-4 rounded-xl border cursor-pointer transition-all group ${
+              <button type="button" onClick={() => onNavigate(mentor.id)} className={`text-left p-4 rounded-xl border cursor-pointer transition-all group ${
                 isDarkMode ? 'bg-stone-800 border-stone-700 hover:bg-red-900/20 hover:border-red-900' : 'bg-stone-100 border-stone-200 hover:bg-red-50 hover:border-red-200'
               }`}>
-                <p className={`text-[10px] font-mono uppercase mb-2 ${isDarkMode ? 'text-stone-500' : 'text-stone-400'}`}>Mestre</p>
+                <p className={`text-xs font-mono uppercase mb-2 ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>Mestre</p>
                 <div className="flex items-center gap-3">
-                  <img src={mentor.image} className={`w-10 h-10 rounded-full object-contain ${isDarkMode ? 'bg-stone-700' : 'bg-stone-200'}`} referrerPolicy="no-referrer" />
+                  <img src={mentor.image} alt="" className={`w-10 h-10 shrink-0 rounded-full object-contain ${isDarkMode ? 'bg-stone-700' : 'bg-stone-200'}`} referrerPolicy="no-referrer" />
                   <p className={`font-serif font-bold group-hover:text-red-600 ${isDarkMode ? 'text-stone-200' : 'text-stone-800'}`}>{mentor.name}</p>
                 </div>
-              </div>
+              </button>
             )}
             {disciples.length > 0 && (
               <div className={`p-4 rounded-xl border ${isDarkMode ? 'bg-stone-800 border-stone-700' : 'bg-stone-100 border-stone-200'}`}>
-                <p className={`text-[10px] font-mono uppercase mb-2 ${isDarkMode ? 'text-stone-500' : 'text-stone-400'}`}>Discípulos</p>
-                <div className="flex -space-x-2 overflow-hidden">
+                <p className={`text-xs font-mono uppercase mb-2 ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>Discípulos</p>
+                <div className="flex flex-wrap gap-2">
                   {disciples.map(d => (
-                    <motion.div key={d.id} title={d.name} whileHover={{ scale: 1.1 }}>
-                      <img onClick={() => onNavigate(d.id)} src={d.image} alt={`Ícone de relação do personagem ${d.name}`} loading="lazy" className={`inline-block h-8 w-8 rounded-full ring-2 object-cover cursor-pointer transition-transform ${isDarkMode ? 'ring-stone-800 bg-stone-700' : 'ring-white bg-stone-200'}`} referrerPolicy="no-referrer" />
-                    </motion.div>
+                    <button type="button" key={d.id} title={d.name} aria-label={`Abrir ficha de ${d.name}`} onClick={() => onNavigate(d.id)} className="rounded-full cursor-pointer transition-transform hover:scale-110">
+                      <img src={d.image} alt="" loading="lazy" className={`h-10 w-10 rounded-full ring-2 object-cover ${isDarkMode ? 'ring-stone-800 bg-stone-700' : 'ring-white bg-stone-200'}`} referrerPolicy="no-referrer" />
+                    </button>
                   ))}
                 </div>
               </div>
@@ -377,14 +384,14 @@ const ExpandedNinjaCard: React.FC<{
           </div>
 
           <div className="space-y-4">
-            <h4 className={`text-xs font-mono uppercase tracking-widest border-b pb-2 ${isDarkMode ? 'text-stone-500 border-stone-700' : 'text-stone-400 border-stone-200'}`}>Descrição do Alvo</h4>
+            <h4 className={`text-xs font-mono uppercase tracking-widest border-b pb-2 ${isDarkMode ? 'text-stone-400 border-stone-700' : 'text-stone-600 border-stone-200'}`}>Descrição do Alvo</h4>
             <p className={`text-lg font-serif italic leading-relaxed ${isDarkMode ? 'text-stone-300' : 'text-stone-700'}`}>
               {ninja.description}
             </p>
           </div>
 
           <div className="space-y-4">
-            <h4 className={`text-xs font-mono uppercase tracking-widest border-b pb-2 flex items-center gap-2 ${isDarkMode ? 'text-stone-500 border-stone-700' : 'text-stone-400 border-stone-200'}`}>
+            <h4 className={`text-xs font-mono uppercase tracking-widest border-b pb-2 flex items-center gap-2 ${isDarkMode ? 'text-stone-400 border-stone-700' : 'text-stone-600 border-stone-200'}`}>
               <Zap size={14} /> Principais Jutsus
             </h4>
             <div className="flex flex-wrap gap-2">
@@ -401,9 +408,9 @@ const ExpandedNinjaCard: React.FC<{
             </div>
           </div>
 
-          <div className={`space-y-6 p-6 rounded-2xl border ${isDarkMode ? 'bg-stone-800/50 border-stone-700' : 'bg-stone-50 border-stone-200'}`}>
-            <h4 className={`text-xs font-mono uppercase tracking-widest ${isDarkMode ? 'text-stone-500' : 'text-stone-400'}`}>Capacidades de Combate</h4>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+          <div className={`space-y-6 p-4 sm:p-6 rounded-2xl border ${isDarkMode ? 'bg-stone-800/50 border-stone-700' : 'bg-stone-50 border-stone-200'}`}>
+            <h4 className={`text-xs font-mono uppercase tracking-widest ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>Capacidades de Combate</h4>
+            <div className="grid grid-cols-2 gap-x-4 sm:gap-x-8 gap-y-4">
               <StatBar label="Ninjutsu" value={ninja.stats.ninjutsu} color="bg-red-600" />
               <StatBar label="Taijutsu" value={ninja.stats.taijutsu} color="bg-orange-500" />
               <StatBar label="Genjutsu" value={ninja.stats.genjutsu} color="bg-indigo-600" />
@@ -418,12 +425,28 @@ const ExpandedNinjaCard: React.FC<{
   );
 };
 
+/** Personagem da URL atual (/ninja/<slug>), se houver. */
+const ninjaDaUrl = (): Ninja | undefined => {
+  const slug = window.location.pathname.match(/^\/ninja\/([^/]+)\/?$/)?.[1];
+  return slug ? NINJAS.find(n => slugify(n.name) === slug) : undefined;
+};
+
+/** Titulo, descricao e canonical do personagem, ou da home quando nao ha ficha. */
+const metaDaPagina = (ninja?: Ninja): void => {
+  if (!ninja) return setMeta(DEFAULT_TITLE, DEFAULT_DESC, `${SITE_URL}/`);
+  setMeta(
+    `${ninja.name} | NinjaDex - Naruto Shippuden`,
+    `${ninja.name}: ${ninja.description} Aldeia: ${ninja.village}. Jutsus: ${ninja.jutsus.slice(0, 3).join(', ')}.`,
+    `${SITE_URL}/ninja/${slugify(ninja.name)}`
+  );
+};
+
 export default function App() {
   // Todas as imagens sao self-hostadas em /assets/ninjas. Sem proxy externo.
   const ninjas = useMemo(() => NINJAS, []);
 
   const [search, setSearch] = useState('');
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(temaEscuroSalvo);
   const [activeVillage, setActiveVillage] = useState<Village | 'All'>('All');
   const [activeDojutsu, setActiveDojutsu] = useState<Dojutsu | 'All'>('All');
   const [activeRarity, setActiveRarity] = useState<Rarity | 'All'>('All');
@@ -438,58 +461,59 @@ export default function App() {
     initAnalytics();
   }, []);
 
+  useEffect(() => {
+    // A classe no <html> leva o tema para a barra de rolagem.
+    document.documentElement.classList.toggle('escuro', isDarkMode);
+  }, [isDarkMode]);
+
+  const alternarTema = () => {
+    salvarTema(!isDarkMode);
+    setIsDarkMode(!isDarkMode);
+  };
+
+  // true entre pedir a volta no historico e o navegador avisar que voltou.
+  const fechando = useRef(false);
+
   const openNinja = useCallback((ninja: Ninja) => {
-    const slug = slugify(ninja.name);
-    const url = `${SITE_URL}/ninja/${slug}`;
+    // `passos` conta quantas fichas foram abertas desde a pagina de entrada.
+    const passos = (window.history.state?.passos ?? 0) + 1;
+    fechando.current = false;
     setSelectedNinjaId(ninja.id);
-    window.history.pushState({ ninjaId: ninja.id }, '', `/ninja/${slug}`);
-    setMeta(
-      `${ninja.name} | NinjaDex - Naruto Shippuden`,
-      `${ninja.name}: ${ninja.description} Aldeia: ${ninja.village}. Jutsus: ${ninja.jutsus.slice(0, 3).join(', ')}.`,
-      url
-    );
+    window.history.pushState({ passos }, '', `/ninja/${slugify(ninja.name)}`);
+    metaDaPagina(ninja);
   }, []);
 
+  // Fechar volta no historico, em vez de criar uma entrada nova. Assim o botao
+  // Voltar do navegador nao abre de novo a ficha que acabou de ser fechada.
   const closeNinja = useCallback(() => {
+    if (fechando.current) return;
+    const passos = window.history.state?.passos ?? 0;
     setSelectedNinjaId(null);
-    window.history.pushState({}, '', '/');
-    setMeta(DEFAULT_TITLE, DEFAULT_DESC, `${SITE_URL}/`);
+    metaDaPagina();
+    if (passos > 0) {
+      fechando.current = true;
+      window.history.go(-passos);
+    } else {
+      window.history.replaceState({}, '', '/');
+    }
   }, []);
 
   useEffect(() => {
-    const path = window.location.pathname;
-    const match = path.match(/^\/ninja\/(.+)$/);
-    if (match) {
-      const found = ninjas.find(n => slugify(n.name) === match[1]);
-      if (found) {
-        const url = `${SITE_URL}/ninja/${match[1]}`;
-        setSelectedNinjaId(found.id);
-        setMeta(
-          `${found.name} | NinjaDex - Naruto Shippuden`,
-          `${found.name}: ${found.description} Aldeia: ${found.village}. Jutsus: ${found.jutsus.slice(0, 3).join(', ')}.`,
-          url
-        );
-      }
-    }
-    const handlePopState = () => {
-      const p = window.location.pathname;
-      const m = p.match(/^\/ninja\/(.+)$/);
-      if (m) {
-        const found = ninjas.find(n => slugify(n.name) === m[1]);
-        setSelectedNinjaId(found?.id ?? null);
-        if (found) setMeta(
-          `${found.name} | NinjaDex - Naruto Shippuden`,
-          `${found.name}: ${found.description} Aldeia: ${found.village}. Jutsus: ${found.jutsus.slice(0, 3).join(', ')}.`,
-          `${SITE_URL}/ninja/${m[1]}`
-        );
-      } else {
-        setSelectedNinjaId(null);
-        setMeta(DEFAULT_TITLE, DEFAULT_DESC, `${SITE_URL}/`);
-      }
+    const sincronizar = () => {
+      const ninja = ninjaDaUrl();
+      setSelectedNinjaId(ninja?.id ?? null);
+      metaDaPagina(ninja);
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [ninjas]);
+    const aoVoltar = () => {
+      // Quem entrou direto por uma ficha volta para ela: troca pela home.
+      if (fechando.current) window.history.replaceState({}, '', '/');
+      fechando.current = false;
+      sincronizar();
+    };
+    sincronizar();
+    window.addEventListener('popstate', aoVoltar);
+    return () => window.removeEventListener('popstate', aoVoltar);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -504,8 +528,9 @@ export default function App() {
   }, []);
 
   const filteredNinjas = useMemo(() => {
+    const termo = semAcento(search.trim());
     return ninjas.filter(ninja => {
-      const matchesSearch = ninja.name.toLowerCase().includes(search.toLowerCase());
+      const matchesSearch = semAcento(ninja.name).includes(termo);
       const matchesVillage = activeVillage === 'All' || ninja.village === activeVillage;
       const matchesRarity = activeRarity === 'All' || ninja.rarity === activeRarity;
       const matchesDojutsu = activeDojutsu === 'All' || (ninja.dojutsus && ninja.dojutsus.includes(activeDojutsu));
@@ -540,7 +565,9 @@ export default function App() {
       <header className="relative pt-12 pb-8 px-4 max-w-7xl mx-auto text-center space-y-8">
         <div className="absolute top-4 right-4 z-20">
           <button
-            onClick={() => setIsDarkMode(!isDarkMode)}
+            onClick={alternarTema}
+            aria-label={isDarkMode ? 'Usar tema claro' : 'Usar tema escuro'}
+            title={isDarkMode ? 'Usar tema claro' : 'Usar tema escuro'}
             className={`p-3 rounded-2xl transition-all shadow-lg border-2 ${
               isDarkMode 
                 ? 'bg-stone-800 border-stone-700 text-yellow-500 hover:bg-stone-700' 
@@ -559,16 +586,17 @@ export default function App() {
           <h1 className={`text-6xl md:text-8xl font-serif font-black uppercase tracking-tighter flex items-center justify-center gap-4 ${isDarkMode ? 'text-stone-100' : 'text-stone-800'}`}>
             <span className="text-red-700">Ninja</span>dex
           </h1>
-          <p className={`font-mono text-xs uppercase tracking-[0.4em] ${isDarkMode ? 'text-stone-500' : 'text-stone-500'}`}>Livro Bingo • Registro Oficial de Shinobis</p>
+          <p className={`font-mono text-xs uppercase tracking-[0.4em] ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>Livro Bingo • Registro Oficial de Shinobis</p>
         </motion.div>
 
         {/* Search & Filter Section */}
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="relative group">
-            <Search className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${isDarkMode ? 'text-stone-600 group-focus-within:text-red-500' : 'text-stone-400 group-focus-within:text-red-600'}`} size={20} />
+            <Search className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${isDarkMode ? 'text-stone-400 group-focus-within:text-red-500' : 'text-stone-600 group-focus-within:text-red-600'}`} size={20} />
             <input
               type="text"
               placeholder="Buscar ninja pelo nome..."
+              aria-label="Buscar ninja pelo nome"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className={`w-full pl-12 pr-12 py-4 border-2 rounded-2xl shadow-sm focus:ring-4 outline-none transition-all font-serif text-lg ${
@@ -581,7 +609,7 @@ export default function App() {
               <button
                 onClick={() => setSearch('')}
                 className={`absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full transition-colors ${
-                  isDarkMode ? 'text-stone-500 hover:text-stone-300 hover:bg-stone-800' : 'text-stone-400 hover:text-stone-600 hover:bg-stone-100'
+                  isDarkMode ? 'text-stone-400 hover:text-stone-300 hover:bg-stone-800' : 'text-stone-600 hover:text-stone-800 hover:bg-stone-100'
                 }`}
                 title="Limpar busca"
               >
@@ -593,11 +621,12 @@ export default function App() {
           <div className="space-y-4">
             <div className="flex flex-wrap justify-center gap-2">
               <button 
-                onClick={() => setActiveVillage('All')} 
-                className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border-2 ${
+                onClick={() => setActiveVillage('All')}
+                aria-pressed={activeVillage === 'All'} 
+                className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all border-2 ${
                   activeVillage === 'All' 
                     ? isDarkMode ? 'bg-stone-100 text-stone-900 border-stone-100' : 'bg-stone-800 text-white border-stone-800' 
-                    : isDarkMode ? 'bg-stone-900 text-stone-500 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-500 border-stone-200'
+                    : isDarkMode ? 'bg-stone-900 text-stone-400 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-600 border-stone-200'
                 }`}
               >
                 Todos
@@ -605,11 +634,12 @@ export default function App() {
               {VILLAGES.map((v) => (
                 <button 
                   key={v.id} 
-                  onClick={() => setActiveVillage(v.id)} 
-                  className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border-2 ${
+                  onClick={() => setActiveVillage(v.id)}
+                aria-pressed={activeVillage === v.id} 
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all border-2 ${
                     activeVillage === v.id 
                       ? `${v.color} text-white border-transparent` 
-                      : isDarkMode ? 'bg-stone-900 text-stone-500 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-500 border-stone-200'
+                      : isDarkMode ? 'bg-stone-900 text-stone-400 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-600 border-stone-200'
                   }`}
                 >
                   {v.label}
@@ -619,11 +649,12 @@ export default function App() {
             
             <div className="flex flex-wrap justify-center gap-2">
               <button 
-                onClick={() => setActiveRarity('All')} 
-                className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
+                onClick={() => setActiveRarity('All')}
+                aria-pressed={activeRarity === 'All'} 
+                className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest transition-all border ${
                   activeRarity === 'All' 
                     ? 'bg-red-600 text-white border-red-600' 
-                    : isDarkMode ? 'bg-stone-900 text-stone-600 border-stone-800' : 'bg-white text-stone-400 border-stone-200'
+                    : isDarkMode ? 'bg-stone-900 text-stone-400 border-stone-800' : 'bg-white text-stone-600 border-stone-200'
                 }`}
               >
                 Ranks
@@ -631,11 +662,12 @@ export default function App() {
               {RARITIES.map((rarity) => (
                 <button 
                   key={rarity} 
-                  onClick={() => setActiveRarity(rarity)} 
-                  className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
+                  onClick={() => setActiveRarity(rarity)}
+                aria-pressed={activeRarity === rarity} 
+                  className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest transition-all border ${
                     activeRarity === rarity 
                       ? isDarkMode ? 'bg-stone-100 text-stone-900 border-stone-100' : 'bg-stone-800 text-white border-stone-800' 
-                      : isDarkMode ? 'bg-stone-900 text-stone-600 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-400 border-stone-200 hover:border-stone-400'
+                      : isDarkMode ? 'bg-stone-900 text-stone-400 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400'
                   }`}
                 >
                   Rank {rarity}
@@ -645,11 +677,12 @@ export default function App() {
 
             <div className="flex flex-wrap justify-center gap-2">
               <button 
-                onClick={() => setActiveDojutsu('All')} 
-                className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
+                onClick={() => setActiveDojutsu('All')}
+                aria-pressed={activeDojutsu === 'All'} 
+                className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest transition-all border ${
                   activeDojutsu === 'All' 
                     ? 'bg-purple-600 text-white border-purple-600' 
-                    : isDarkMode ? 'bg-stone-900 text-stone-600 border-stone-800' : 'bg-white text-stone-400 border-stone-200'
+                    : isDarkMode ? 'bg-stone-900 text-stone-400 border-stone-800' : 'bg-white text-stone-600 border-stone-200'
                 }`}
               >
                 Dōjutsu
@@ -657,11 +690,12 @@ export default function App() {
               {DOJUTSUS.map((dojutsu) => (
                 <button 
                   key={dojutsu} 
-                  onClick={() => setActiveDojutsu(dojutsu)} 
-                  className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all border ${
+                  onClick={() => setActiveDojutsu(dojutsu)}
+                aria-pressed={activeDojutsu === dojutsu} 
+                  className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest transition-all border ${
                     activeDojutsu === dojutsu 
                       ? isDarkMode ? 'bg-purple-100 text-purple-900 border-purple-100' : 'bg-purple-800 text-white border-purple-800' 
-                      : isDarkMode ? 'bg-stone-900 text-stone-600 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-400 border-stone-200 hover:border-stone-400'
+                      : isDarkMode ? 'bg-stone-900 text-stone-400 border-stone-800 hover:border-stone-700' : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400'
                   }`}
                 >
                   {dojutsu}
@@ -690,7 +724,7 @@ export default function App() {
         ) : (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-24 text-center space-y-4">
             <div className={`inline-flex items-center justify-center w-20 h-20 rounded-full ${isDarkMode ? 'bg-stone-900 text-stone-800' : 'bg-stone-100 text-stone-300'}`}><Info size={40} /></div>
-            <h2 className={`text-2xl font-serif font-bold ${isDarkMode ? 'text-stone-700' : 'text-stone-400'}`}>Nenhum registro encontrado no Livro Bingo</h2>
+            <h2 className={`text-2xl font-serif font-bold ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>Nenhum registro encontrado no Livro Bingo</h2>
           </motion.div>
         )}
 
@@ -721,18 +755,18 @@ export default function App() {
       {/* Footer */}
       <footer className={`border-t py-12 transition-colors ${isDarkMode ? 'border-stone-800 bg-stone-900/50' : 'border-stone-200 bg-stone-50/50'}`}>
         <div className="max-w-7xl mx-auto px-4 text-center space-y-4">
-          <div className={`flex justify-center gap-6 ${isDarkMode ? 'text-stone-700' : 'text-stone-400'}`}>
+          <div className={`flex justify-center gap-6 ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>
             <Users size={20} />
             <ArrowRightLeft size={20} />
             <Eye size={20} />
           </div>
-          <p className={`text-[10px] font-mono uppercase tracking-[0.3em] ${isDarkMode ? 'text-stone-600' : 'text-stone-400'}`}>Propriedade da Aliança Shinobi • Todos os direitos reservados</p>
-          <nav className={`flex flex-wrap justify-center gap-x-6 gap-y-2 text-[10px] font-mono uppercase tracking-[0.2em] ${isDarkMode ? 'text-stone-500' : 'text-stone-500'}`}>
+          <p className={`text-xs font-mono uppercase tracking-[0.3em] ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>Propriedade da Aliança Shinobi • Todos os direitos reservados</p>
+          <nav className={`flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-mono uppercase tracking-[0.2em] ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>
             <a href="/privacidade.html" className="hover:text-red-600 transition-colors">Privacidade</a>
             <a href="/termos.html" className="hover:text-red-600 transition-colors">Termos</a>
             <button type="button" onClick={() => setReopenConsent(true)} className="uppercase hover:text-red-600 transition-colors">Preferências de cookies</button>
           </nav>
-          <p className={`text-[10px] font-mono uppercase tracking-[0.3em] ${isDarkMode ? 'text-stone-500' : 'text-stone-500'}`}>
+          <p className={`text-xs font-mono uppercase tracking-[0.3em] ${isDarkMode ? 'text-stone-400' : 'text-stone-600'}`}>
             Feito por Leonardo Debs com uso de IA
           </p>
         </div>

@@ -6,3 +6,24 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif: "Playfair Display", serif;
 }
+
+/* O espaco da barra de rolagem fica reservado, para a pagina nao pular quando
+   a rolagem e travada com uma janela aberta. */
+html {
+  scrollbar-gutter: stable;
+  background: #f5f2ed;
+}
+
+html.escuro {
+  color-scheme: dark;
+  background: var(--color-stone-950);
+}
+
+html.sem-rolagem {
+  overflow: hidden;
+  background: #322e2c;
+}
+
+html.escuro.sem-rolagem {
+  background: #1b1716;
+}

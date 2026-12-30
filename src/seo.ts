@@ -9,12 +9,16 @@ export const DEFAULT_TITLE = 'NinjaDex | Guia Completo de Personagens de Naruto 
 export const DEFAULT_DESC =
   'Explore o NinjaDex, o guia completo de 81+ shinobis de Naruto Shippuden. Veja status, jutsus, dōjutsus e afiliações de personagens como Naruto, Sasuke, Pain, Madara e Akatsuki.';
 
-/** Gera slug URL-safe a partir do nome, removendo acentos e caracteres especiais. */
-export const slugify = (name: string): string =>
-  name
+/** Minusculas e sem acentos, para comparar nomes: "Jūgo" vira "jugo". */
+export const semAcento = (texto: string): string =>
+  texto
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[̀-ͯ]/g, '');
+
+/** Gera slug URL-safe a partir do nome, removendo acentos e caracteres especiais. */
+export const slugify = (name: string): string =>
+  semAcento(name)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
