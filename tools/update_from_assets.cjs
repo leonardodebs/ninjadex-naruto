@@ -5,7 +5,7 @@ const dataPath = path.join(__dirname, '..', 'src', 'data', 'ninjas.ts');
 let content = fs.readFileSync(dataPath, 'utf8');
 
 const mapping = {
-    'Hiruzen Sarutobi': '/assets/ninjas/Hiruzen_Sarutobi_updated.png',
+    'Hiruzen Sarutobi': '/assets/ninjas/Hiruzen_Sarutobi_updated.webp',
     'Tsunade Senju': '/assets/ninjas/Tsunade_Senju_updated.jpg',
     'Choji Akimichi': '/assets/ninjas/Choji_Akimichi_updated.jpg',
     'Madara Uchiha': '/assets/ninjas/Madara_Uchiha.webp',

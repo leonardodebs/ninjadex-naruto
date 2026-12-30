@@ -6,7 +6,7 @@ O **Ninjadex** é uma aplicação web moderna inspirada no universo de Naruto Sh
 
 ## ✨ Funcionalidades
 
-- **🔍 Busca e Filtragem Avançada:** Filtre ninjas por nome, vila, rank, raridade, elementos e dojutsu.
+- **🔍 Busca e Filtragem Avançada:** Busque pelo nome, com ou sem acento, e filtre por vila, rank e dōjutsu.
 - **📊 Estatísticas Detalhadas:** Visualização de atributos (Ninjutsu, Taijutsu, Genjutsu, Força, Inteligência e Velocidade) através de gráficos de radar interativos.
 - **⚔️ Modo de Comparação:** Selecione dois ninjas para comparar suas habilidades lado a lado.
 - **🌓 Modo Escuro/Claro:** Suporte total a temas escuro e claro para uma melhor experiência de leitura.
@@ -40,10 +40,10 @@ O **Ninjadex** é uma aplicação web moderna inspirada no universo de Naruto Sh
 
 ## 🛠️ Scripts Utilitários
 
-O projeto inclui alguns scripts auxiliares para gerenciamento de dados:
+A pasta `tools/` tem scripts auxiliares de dados e imagens, usados só durante o desenvolvimento. Veja o [README da pasta](tools/README.md) antes de rodar. Os principais:
 
-- `fetch_images.cjs`: Script para buscar e validar URLs de imagens dos ninjas.
-- `sort_ninjas.cjs`: Script para organizar a lista de ninjas por critérios específicos.
+- `tools/fetch_images.cjs`: Script para buscar e validar URLs de imagens dos ninjas.
+- `tools/sort_ninjas.cjs`: Script para organizar a lista de ninjas por critérios específicos.
 
 ## 🛠️ Como Executar
 
