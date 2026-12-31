@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "lucide-react": "^1.97.0",
-    "motion": "^13.5.1",
+    "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3"
